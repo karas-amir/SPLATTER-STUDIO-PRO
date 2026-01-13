@@ -1,0 +1,3562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Splatter Studio Pro - Ultimate Destruction Game</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;600;700&family=Creepster&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        :root {
+            --neon-pink: #ff006e;
+            --neon-blue: #00d4ff;
+            --neon-green: #00ff88;
+            --neon-yellow: #ffee00;
+            --neon-purple: #8b5cf6;
+            --neon-red: #ff3333;
+            --blood-red: #8b0000;
+            --blood-dark: #4a0000;
+            --glass-bg: rgba(15, 15, 35, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0f0f2d 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        body.knife-mode { cursor: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">🔪</text></svg>') 16 16, crosshair; }
+        body.scissors-mode { cursor: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">✂️</text></svg>') 16 16, crosshair; }
+        body.axe-mode { cursor: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">🪓</text></svg>') 16 16, crosshair; }
+        body.throw-mode { cursor: crosshair; }
+        
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0f0f2d 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        
+        .loading-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+        
+        .loading-logo {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .loading-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 32px;
+            font-weight: 900;
+            background: linear-gradient(90deg, var(--neon-blue), var(--neon-pink), var(--neon-red));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 30px;
+        }
+        
+        .loading-bar-container {
+            width: 300px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        
+        .loading-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple), var(--neon-pink));
+            border-radius: 3px;
+            animation: loadingProgress 2s ease-in-out forwards;
+        }
+        
+        @keyframes loadingProgress {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+        
+        .loading-text {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 14px;
+            margin-bottom: 40px;
+        }
+        
+        .loading-credit {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 12px;
+        }
+        
+        .loading-credit span {
+            color: var(--neon-purple);
+            font-weight: 600;
+        }
+        
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .bg-particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        .canvas-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1;
+        }
+        
+        .photo-frame {
+            position: relative;
+            display: inline-block;
+            transition: all 0.3s ease;
+        }
+        
+        .frame-inner {
+            position: relative;
+            display: block;
+        }
+        
+        .frame-inner canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: block;
+        }
+        
+        #imageCanvas { z-index: 1; }
+        #cutCanvas { z-index: 2; }
+        #bloodCanvas { z-index: 3; }
+        #effectsCanvas { z-index: 4; }
+        #projectileCanvas { z-index: 5; pointer-events: auto; }
+        #damageCanvas { z-index: 11; pointer-events: none; }
+        
+        /* Photo Frame Styles */
+        .frame-classic {
+            border: 25px solid;
+            border-image: linear-gradient(135deg, #8b4513 0%, #d2691e 25%, #8b4513 50%, #a0522d 75%, #8b4513 100%) 1;
+            box-shadow: 
+                inset 0 0 20px rgba(0,0,0,0.5),
+                0 10px 40px rgba(0,0,0,0.6),
+                0 0 0 3px #654321;
+        }
+        
+        .frame-modern {
+            border: 15px solid #2a2a2a;
+            box-shadow: 
+                inset 0 0 10px rgba(0,0,0,0.3),
+                0 15px 50px rgba(0,0,0,0.5),
+                0 0 0 2px #444;
+        }
+        
+        .frame-gold {
+            border: 30px solid;
+            border-image: linear-gradient(135deg, #ffd700 0%, #ffec8b 20%, #daa520 40%, #ffd700 60%, #b8860b 80%, #ffd700 100%) 1;
+            box-shadow: 
+                inset 0 0 30px rgba(0,0,0,0.4),
+                0 15px 60px rgba(0,0,0,0.6),
+                0 0 0 4px #b8860b,
+                0 0 80px rgba(255,215,0,0.3);
+        }
+        
+        .frame-minimal {
+            border: 10px solid #ffffff;
+            box-shadow: 
+                0 10px 40px rgba(0,0,0,0.3),
+                inset 0 0 0 2px #e0e0e0;
+        }
+        
+        .frame-baroque {
+            border: 35px solid;
+            border-image: linear-gradient(135deg, #b8860b 0%, #ffd700 50%, #b8860b 100%) 1;
+            box-shadow: 
+                inset 0 0 40px rgba(0,0,0,0.5),
+                0 20px 80px rgba(0,0,0,0.7),
+                0 0 100px rgba(255,215,0,0.2);
+        }
+        
+        .frame-neon {
+            border: 15px solid #111;
+            box-shadow: 
+                0 0 20px var(--neon-blue),
+                0 0 40px var(--neon-pink),
+                inset 0 0 20px var(--neon-purple),
+                0 0 60px var(--neon-blue);
+            animation: neonPulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes neonPulse {
+            0%, 100% { box-shadow: 0 0 20px var(--neon-blue), 0 0 40px var(--neon-pink), inset 0 0 20px var(--neon-purple); }
+            50% { box-shadow: 0 0 40px var(--neon-blue), 0 0 80px var(--neon-pink), inset 0 0 40px var(--neon-purple); }
+        }
+        
+        .frame-none {
+            border: none;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+        
+        /* Glass effect overlay */
+        .glass-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%, rgba(255,255,255,0.05) 100%);
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        /* Glassmorphism panels */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Upload screen */
+        .upload-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0f0f2d 100%);
+        }
+        
+        .upload-box {
+            width: 90%;
+            max-width: 550px;
+            padding: 50px 40px;
+            text-align: center;
+            border: 3px dashed var(--neon-blue);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        
+        .upload-box::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: conic-gradient(from 0deg, transparent, var(--neon-blue), transparent);
+            animation: rotate 4s linear infinite;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .upload-box:hover::before,
+        .upload-box.dragover::before {
+            opacity: 0.1;
+        }
+        
+        @keyframes rotate {
+            100% { transform: rotate(360deg); }
+        }
+        
+        .upload-box.dragover {
+            border-color: var(--neon-green);
+            transform: scale(1.02);
+            box-shadow: 0 0 40px rgba(0, 255, 136, 0.3);
+        }
+        
+        .upload-icon {
+            font-size: 70px;
+            margin-bottom: 15px;
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .upload-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 26px;
+            font-weight: 900;
+            background: linear-gradient(90deg, var(--neon-blue), var(--neon-pink), var(--neon-red));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+        
+        .upload-subtitle {
+            font-family: 'Creepster', cursive;
+            font-size: 18px;
+            color: var(--neon-red);
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px var(--neon-red);
+        }
+        
+        .upload-text {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .upload-btn {
+            background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+            color: white;
+            border: none;
+            padding: 14px 35px;
+            font-size: 15px;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 5px;
+            position: relative;
+            z-index: 10;
+        }
+        
+        .upload-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.4);
+        }
+        
+        .upload-credit {
+            margin-top: 25px;
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 12px;
+        }
+        
+        .upload-credit span {
+            color: var(--neon-purple);
+            font-weight: 600;
+        }
+        
+        /* HUD */
+        .hud {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 50;
+            pointer-events: none;
+        }
+        
+        .hud > * {
+            pointer-events: auto;
+        }
+        
+        .score-panel {
+            padding: 12px 20px;
+            min-width: 160px;
+        }
+        
+        .score-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .score-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 32px;
+            font-weight: 900;
+            color: var(--neon-green);
+            text-shadow: 0 0 20px var(--neon-green);
+            transition: all 0.1s ease;
+        }
+        
+        .score-value.pop {
+            transform: scale(1.2);
+        }
+        
+        .combo-panel {
+            padding: 12px 20px;
+            text-align: center;
+            transition: opacity 0.3s;
+        }
+        
+        .combo-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 42px;
+            font-weight: 900;
+            background: linear-gradient(90deg, var(--neon-yellow), var(--neon-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 10px var(--neon-yellow));
+        }
+        
+        .combo-label {
+            font-size: 12px;
+            color: var(--neon-pink);
+            font-weight: 600;
+        }
+        
+        .multiplier {
+            font-size: 18px;
+            color: var(--neon-yellow);
+            font-weight: 700;
+        }
+        
+        .hud-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .settings-btn, .music-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            background: var(--glass-bg);
+        }
+        
+        .settings-btn:hover {
+            transform: rotate(90deg) scale(1.1);
+            box-shadow: 0 0 20px var(--neon-blue);
+        }
+        
+        .music-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px var(--neon-purple);
+        }
+        
+        .music-btn.playing {
+            animation: musicPulse 1s ease-in-out infinite;
+        }
+        
+        @keyframes musicPulse {
+            0%, 100% { box-shadow: 0 0 10px var(--neon-purple); }
+            50% { box-shadow: 0 0 25px var(--neon-purple), 0 0 40px var(--neon-pink); }
+        }
+        
+        /* Weapon selector */
+        .weapon-selector {
+            position: fixed;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            padding: 12px 18px;
+            z-index: 50;
+            max-width: 95vw;
+            overflow-x: auto;
+        }
+        
+        .weapon-btn {
+            width: 52px;
+            height: 52px;
+            min-width: 52px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid transparent;
+            font-size: 26px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .weapon-btn:hover {
+            transform: translateY(-4px) scale(1.1);
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .weapon-btn.active {
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 20px var(--neon-blue),
+                        inset 0 0 15px rgba(0, 212, 255, 0.2);
+        }
+        
+        .weapon-btn.knife-type.active {
+            border-color: var(--neon-red);
+            box-shadow: 0 0 20px var(--neon-red),
+                        inset 0 0 15px rgba(255, 0, 0, 0.2);
+        }
+        
+        .weapon-key {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: var(--neon-purple);
+            color: white;
+            font-size: 9px;
+            font-weight: 700;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .weapon-divider {
+            width: 2px;
+            background: rgba(255,255,255,0.2);
+            margin: 0 5px;
+        }
+        
+        /* Frame selector */
+        .frame-selector {
+            position: fixed;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 8px;
+            z-index: 50;
+        }
+        
+        .frame-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid transparent;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .frame-btn:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .frame-btn.active {
+            border-color: var(--neon-yellow);
+            box-shadow: 0 0 15px var(--neon-yellow);
+        }
+        
+        /* Action buttons */
+        .action-buttons {
+            position: fixed;
+            bottom: 90px;
+            right: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            z-index: 50;
+        }
+        
+        .action-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+        }
+        
+        .action-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .action-btn.undo:hover { box-shadow: 0 0 20px var(--neon-yellow); }
+        .action-btn.clear:hover { box-shadow: 0 0 20px var(--neon-pink); }
+        .action-btn.screenshot:hover { box-shadow: 0 0 20px var(--neon-green); }
+        .action-btn.new:hover { box-shadow: 0 0 20px var(--neon-blue); }
+        .action-btn.wipe:hover { box-shadow: 0 0 20px var(--neon-red); }
+        .action-btn.restore:hover { box-shadow: 0 0 20px var(--neon-purple); }
+        
+        /* Settings panel */
+        .settings-panel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            width: 92%;
+            max-width: 500px;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 25px;
+            z-index: 200;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .settings-panel.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        
+        .settings-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        /* Tabs */
+        .settings-tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 20px;
+            background: rgba(0,0,0,0.3);
+            padding: 5px;
+            border-radius: 12px;
+        }
+        
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.6);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .tab-btn.active {
+            background: var(--neon-purple);
+            color: white;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .setting-section {
+            margin-bottom: 20px;
+        }
+        
+        .setting-section-title {
+            font-size: 14px;
+            color: var(--neon-blue);
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .setting-label {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 13px;
+        }
+        
+        .slider {
+            -webkit-appearance: none;
+            width: 140px;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--neon-blue);
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--neon-blue);
+        }
+        
+        .toggle {
+            width: 46px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .toggle.active {
+            background: var(--neon-green);
+        }
+        
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            top: 3px;
+            left: 3px;
+            transition: all 0.3s ease;
+        }
+        
+        .toggle.active::after {
+            left: 25px;
+        }
+        
+        /* Music selector */
+        .music-tracks {
+            display: grid;
+            gap: 8px;
+        }
+        
+        .music-track {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        
+        .music-track:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .music-track.active {
+            border-color: var(--neon-purple);
+            background: rgba(139, 92, 246, 0.2);
+        }
+        
+        .music-track-icon {
+            font-size: 20px;
+        }
+        
+        .music-track-info {
+            flex: 1;
+        }
+        
+        .music-track-name {
+            font-size: 13px;
+            color: white;
+            font-weight: 600;
+        }
+        
+        .music-track-desc {
+            font-size: 10px;
+            color: rgba(255,255,255,0.5);
+        }
+        
+        /* Now Playing */
+        .now-playing {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(255, 0, 110, 0.2));
+            border-radius: 12px;
+            margin-bottom: 15px;
+        }
+        
+        .now-playing-icon {
+            font-size: 28px;
+        }
+        
+        .now-playing-info {
+            flex: 1;
+        }
+        
+        .now-playing-label {
+            font-size: 10px;
+            color: rgba(255,255,255,0.5);
+            text-transform: uppercase;
+        }
+        
+        .now-playing-title {
+            font-size: 14px;
+            color: white;
+            font-weight: 600;
+        }
+        
+        .equalizer {
+            display: flex;
+            gap: 3px;
+            align-items: flex-end;
+            height: 20px;
+        }
+        
+        .eq-bar {
+            width: 4px;
+            background: var(--neon-purple);
+            border-radius: 2px;
+            animation: eqBounce 0.5s ease-in-out infinite alternate;
+        }
+        
+        .eq-bar:nth-child(1) { animation-delay: 0s; height: 8px; }
+        .eq-bar:nth-child(2) { animation-delay: 0.1s; height: 15px; }
+        .eq-bar:nth-child(3) { animation-delay: 0.2s; height: 10px; }
+        .eq-bar:nth-child(4) { animation-delay: 0.3s; height: 18px; }
+        .eq-bar:nth-child(5) { animation-delay: 0.4s; height: 12px; }
+        
+        @keyframes eqBounce {
+            to { height: 20px; }
+        }
+        
+        .equalizer.paused .eq-bar {
+            animation: none;
+            height: 4px !important;
+        }
+        
+        /* Gore selector */
+        .gore-selector {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .gore-btn {
+            flex: 1;
+            padding: 8px;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid transparent;
+            border-radius: 8px;
+            color: rgba(255,255,255,0.7);
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .gore-btn.active {
+            border-color: var(--neon-red);
+            background: rgba(255,0,0,0.2);
+            color: white;
+        }
+        
+        /* Blood color selector */
+        .blood-colors {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .blood-color {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .blood-color.active {
+            border-color: white;
+            transform: scale(1.2);
+        }
+        
+        .blood-red { background: linear-gradient(135deg, #ff0000, #8b0000); }
+        .blood-green { background: linear-gradient(135deg, #00ff00, #006400); }
+        .blood-black { background: linear-gradient(135deg, #333333, #000000); }
+        .blood-blue { background: linear-gradient(135deg, #0066ff, #000066); }
+        .blood-purple { background: linear-gradient(135deg, #8b00ff, #4b0082); }
+        .blood-yellow { background: linear-gradient(135deg, #ffff00, #ffa500); }
+        
+        .close-settings {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            background: linear-gradient(135deg, var(--neon-pink), var(--neon-purple));
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .close-settings:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 0, 110, 0.4);
+        }
+        
+        .settings-footer {
+            text-align: center;
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.4);
+            font-size: 11px;
+        }
+        
+        .settings-footer span {
+            color: var(--neon-purple);
+            font-weight: 600;
+        }
+        
+        /* Overlay */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 150;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        /* Hit marker */
+        .hit-marker {
+            position: fixed;
+            pointer-events: none;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 22px;
+            font-weight: 900;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 10px var(--neon-yellow);
+            animation: hitPop 0.6s ease-out forwards;
+            z-index: 100;
+        }
+        
+        .hit-marker.blood {
+            color: var(--neon-red);
+            text-shadow: 0 0 10px var(--neon-red);
+        }
+        
+        @keyframes hitPop {
+            0% { opacity: 1; transform: translateY(0) scale(0.5); }
+            50% { transform: translateY(-25px) scale(1.2); }
+            100% { opacity: 0; transform: translateY(-50px) scale(1); }
+        }
+        
+        /* Screen shake */
+        .shake {
+            animation: shake 0.3s ease-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translate(-50%, -50%); }
+            25% { transform: translate(-50%, -50%) translate(-5px, 5px); }
+            50% { transform: translate(-50%, -50%) translate(5px, -5px); }
+            75% { transform: translate(-50%, -50%) translate(-5px, -5px); }
+        }
+        
+        /* Achievement */
+        .achievement-popup {
+            position: fixed;
+            top: 70px;
+            right: 15px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 100;
+            transform: translateX(120%);
+            transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        
+        .achievement-popup.show {
+            transform: translateX(0);
+        }
+        
+        .achievement-icon {
+            font-size: 36px;
+        }
+        
+        .achievement-text h4 {
+            color: var(--neon-yellow);
+            font-weight: 700;
+            font-size: 13px;
+        }
+        
+        .achievement-text p {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 11px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .weapon-btn {
+                width: 36px;
+                height: 36px;
+                min-width: 36px;
+                font-size: 18px;
+            }
+            
+            .weapon-selector {
+                padding: 5px 8px;
+                gap: 3px;
+                bottom: 8px;
+                border-radius: 14px;
+            }
+            
+            .frame-selector {
+                left: 5px;
+                padding: 5px;
+                gap: 4px;
+                border-radius: 12px;
+            }
+            
+            .frame-btn {
+                width: 30px;
+                height: 30px;
+                font-size: 14px;
+                border-radius: 6px;
+            }
+            
+            .action-buttons {
+                right: 5px;
+                bottom: 75px;
+                gap: 4px;
+            }
+            
+            .action-btn {
+                width: 32px;
+                height: 32px;
+                font-size: 14px;
+                border-radius: 8px;
+            }
+            
+            .score-panel {
+                padding: 6px 10px;
+                min-width: 80px;
+                border-radius: 12px;
+            }
+            
+            .score-value {
+                font-size: 18px;
+            }
+            
+            .score-label {
+                font-size: 8px;
+            }
+            
+            .combo-panel {
+                padding: 6px 10px;
+                border-radius: 12px;
+            }
+            
+            .combo-value {
+                font-size: 22px;
+            }
+            
+            .combo-label {
+                font-size: 9px;
+            }
+            
+            .multiplier {
+                font-size: 12px;
+            }
+            
+            .hud {
+                top: 8px;
+                left: 8px;
+                right: 8px;
+            }
+            
+            .hud-buttons {
+                gap: 4px;
+            }
+            
+            .settings-btn, .music-btn {
+                width: 34px;
+                height: 34px;
+                font-size: 14px;
+            }
+            
+            .loading-title {
+                font-size: 22px;
+            }
+            
+            .achievement-popup {
+                top: 55px;
+                right: 8px;
+                padding: 6px 10px;
+                border-radius: 10px;
+            }
+            
+            .achievement-icon {
+                font-size: 24px;
+            }
+            
+            .achievement-text h4 {
+                font-size: 11px;
+            }
+            
+            .achievement-text p {
+                font-size: 9px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .weapon-btn {
+                width: 32px;
+                height: 32px;
+                min-width: 32px;
+                font-size: 16px;
+            }
+            
+            .weapon-divider {
+                margin: 0 1px;
+                width: 1px;
+            }
+            
+            .weapon-selector {
+                padding: 4px 6px;
+                gap: 2px;
+            }
+            
+            .frame-btn {
+                width: 26px;
+                height: 26px;
+                font-size: 12px;
+            }
+            
+            .frame-selector {
+                padding: 4px;
+                gap: 3px;
+            }
+            
+            .action-btn {
+                width: 28px;
+                height: 28px;
+                font-size: 12px;
+            }
+            
+            .action-buttons {
+                gap: 3px;
+                bottom: 65px;
+            }
+            
+            .score-panel {
+                padding: 5px 8px;
+                min-width: 65px;
+            }
+            
+            .score-value {
+                font-size: 16px;
+            }
+            
+            .combo-panel {
+                display: none;
+            }
+            
+            .settings-btn, .music-btn {
+                width: 30px;
+                height: 30px;
+                font-size: 12px;
+            }
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+
+        /* Notice Screen */
+        .notice-screen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 900;
+            background: radial-gradient(1200px 800px at 20% 20%, rgba(0,212,255,0.12), transparent 60%),
+                        radial-gradient(1200px 800px at 80% 70%, rgba(255,0,110,0.12), transparent 60%),
+                        linear-gradient(135deg, #070716 0%, #141436 55%, #0b0b24 100%);
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+
+        .notice-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .notice-card {
+            width: min(720px, 92vw);
+            padding: 28px;
+            border-radius: 22px;
+        }
+
+        .notice-title {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            letter-spacing: 1px;
+            font-size: 20px;
+            color: white;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .notice-text {
+            color: rgba(255,255,255,0.78);
+            font-size: 13px;
+            line-height: 1.7;
+            margin-top: 10px;
+        }
+
+        .notice-bullets {
+            margin-top: 12px;
+            padding-left: 18px;
+            color: rgba(255,255,255,0.72);
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .notice-cta {
+            width: 100%;
+            margin-top: 16px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: 0;
+            color: white;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--neon-green), var(--neon-blue));
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .notice-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 30px rgba(0,255,136,0.25);
+        }
+
+        .notice-credit {
+            margin-top: 10px;
+            text-align: center;
+            color: rgba(255,255,255,0.45);
+            font-size: 12px;
+        }
+
+        .notice-credit span {
+            color: var(--neon-purple);
+            font-weight: 700;
+        }
+
+        /* Frame zoom controls - positioned at bottom left */
+        .frame-zoom-controls {
+            position: fixed;
+            left: 15px;
+            bottom: 90px;
+            z-index: 55;
+            display: flex;
+            flex-direction: row;
+            gap: 4px;
+            padding: 6px 8px;
+        }
+
+        .zoom-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid var(--glass-border);
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            color: white;
+            font-weight: 900;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .zoom-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px rgba(0,212,255,0.3);
+        }
+
+        .zoom-hint {
+            display: none;
+        }
+        
+        @media (max-width: 768px) {
+            .frame-zoom-controls {
+                left: 5px;
+                bottom: 75px;
+                padding: 4px 6px;
+            }
+            
+            .zoom-btn {
+                width: 28px;
+                height: 28px;
+                font-size: 14px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .frame-zoom-controls {
+                bottom: 70px;
+            }
+            
+            .zoom-btn {
+                width: 26px;
+                height: 26px;
+                font-size: 13px;
+            }
+        }
+
+        /* Glass cracks overlay (for brick hits) */
+        .crack-flash {
+            animation: crackFlash 0.25s ease-out;
+        }
+
+        @keyframes crackFlash {
+            0% { filter: brightness(1); }
+            50% { filter: brightness(1.35); }
+            100% { filter: brightness(1); }
+        }
+    </style>
+</head>
+<body class="throw-mode">
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-logo">🎯</div>
+        <h1 class="loading-title">SPLATTER STUDIO PRO</h1>
+        <div class="loading-bar-container">
+            <div class="loading-bar"></div>
+        </div>
+        <p class="loading-text">Loading ultimate destruction experience...</p>
+        <p class="loading-credit">Developed with <span>Karas Amir</span></p>
+    </div>
+
+    <!-- Notice Screen -->
+    <div class="notice-screen hidden" id="noticeScreen">
+        <div class="notice-card glass-panel">
+            <div class="notice-title">NOTICE & DISCLAIMER</div>
+            <div class="notice-text">
+                This game is made purely for fun and comedic stress‑relief. It is not intended to insult, harass, or target any individual or group.
+            </div>
+            <ul class="notice-bullets">
+                <li><strong>Privacy:</strong> Images you upload are processed locally on your device only. The game does not upload, transmit, store, or send your images to any server or to the developer.</li>
+                <li><strong>Content:</strong> Any effects (cuts, splatter, blood/slime colors) are fictional visual effects inside the app.</li>
+                <li><strong>Responsibility:</strong> Please use respectfully and avoid uploading sensitive content.</li>
+            </ul>
+            <button class="notice-cta" id="noticeStartBtn">I have read and understood — let's start playing</button>
+            <div class="notice-credit">Developed with <span>Karas Amir</span></div>
+        </div>
+    </div>
+
+    <canvas class="bg-particles" id="bgParticles"></canvas>
+    
+    <!-- Upload Screen -->
+    <div class="upload-screen hidden" id="uploadScreen">
+        <div class="upload-box glass-panel" id="uploadBox">
+            <div class="upload-icon">🎯</div>
+            <h2 class="upload-title">SPLATTER STUDIO PRO</h2>
+            <p class="upload-subtitle">Ultimate Destruction Experience</p>
+            <p class="upload-text">Drop an image to destroy, or click to upload</p>
+            <button class="upload-btn" id="uploadBtn">📁 Choose Image</button>
+            <input type="file" id="fileInput" accept="image/*">
+            <p class="upload-credit">Developed with <span>Karas Amir</span></p>
+        </div>
+    </div>
+    
+    <!-- Game Container -->
+    <div class="game-container hidden" id="gameContainer">
+        <div class="canvas-container" id="canvasContainer">
+            <div class="photo-frame frame-classic" id="photoFrame">
+                <div class="frame-inner" id="frameInner">
+                    <canvas id="imageCanvas"></canvas>
+                    <canvas id="cutCanvas"></canvas>
+                    <canvas id="bloodCanvas"></canvas>
+                    <canvas id="effectsCanvas"></canvas>
+                    <canvas id="projectileCanvas"></canvas>
+                    <canvas id="damageCanvas"></canvas>
+                </div>
+                <div class="glass-overlay" id="glassOverlay"></div>
+            </div>
+        </div>
+        
+        <!-- HUD -->
+        <div class="hud">
+            <div class="score-panel glass-panel">
+                <div class="score-label">Score</div>
+                <div class="score-value" id="scoreValue">0</div>
+            </div>
+            
+            <div class="combo-panel glass-panel" id="comboPanel" style="opacity: 0;">
+                <div class="combo-value" id="comboValue">0</div>
+                <div class="combo-label">COMBO</div>
+                <div class="multiplier" id="multiplier">x1</div>
+            </div>
+            
+            <div class="hud-buttons">
+                <button class="music-btn glass-panel" id="musicBtn" title="Toggle Music">🎵</button>
+                <button class="settings-btn glass-panel" id="settingsBtn" title="Settings">⚙️</button>
+            </div>
+        </div>
+        
+        <!-- Frame Selector -->
+        <div class="frame-selector glass-panel" id="frameSelector">
+            <button class="frame-btn active" data-frame="classic" title="Classic Wood">🪵</button>
+            <button class="frame-btn" data-frame="modern" title="Modern Metal">🔲</button>
+            <button class="frame-btn" data-frame="gold" title="Ornate Gold">👑</button>
+            <button class="frame-btn" data-frame="minimal" title="Minimalist">⬜</button>
+            <button class="frame-btn" data-frame="baroque" title="Baroque">🏛️</button>
+            <button class="frame-btn" data-frame="neon" title="Digital Neon">💫</button>
+            <button class="frame-btn" data-frame="none" title="No Frame">❌</button>
+        </div>
+
+        <!-- Frame Zoom Controls -->
+        <div class="frame-zoom-controls glass-panel" id="frameZoomControls">
+            <button class="zoom-btn" id="zoomInBtn" title="Increase frame size">+</button>
+            <button class="zoom-btn" id="zoomOutBtn" title="Decrease frame size">−</button>
+            <div class="zoom-hint">FRAME SIZE</div>
+        </div>
+        
+        <!-- Weapon Selector -->
+        <div class="weapon-selector glass-panel" id="weaponSelector">
+            <button class="weapon-btn active" data-weapon="egg" title="Egg">🥚</button>
+            <button class="weapon-btn" data-weapon="tomato" title="Tomato">🍅</button>
+            <button class="weapon-btn" data-weapon="pie" title="Pie">🥧</button>
+            <button class="weapon-btn" data-weapon="paint" title="Paint">🎨</button>
+            <button class="weapon-btn" data-weapon="poop" title="Poop">💩</button>
+            <button class="weapon-btn" data-weapon="rock" title="Rock">🪨</button>
+            <button class="weapon-btn" data-weapon="brick" title="Brick">🧱</button>
+            <button class="weapon-btn" data-weapon="waterBalloon" title="Water Balloon">💧</button>
+            <div class="weapon-divider"></div>
+            <button class="weapon-btn knife-type" data-weapon="knife" title="Knife - Precise thin cuts">🔪</button>
+            <button class="weapon-btn knife-type" data-weapon="scissors" title="Scissors - Dotted zigzag cuts">✂️</button>
+            <button class="weapon-btn knife-type" data-weapon="axe" title="Axe - Wide brutal chops">🪓</button>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+            <button class="action-btn undo" id="undoBtn" title="Undo">↩️</button>
+            <button class="action-btn wipe" id="wipeBloodBtn" title="Wipe Blood">🧹</button>
+            <button class="action-btn restore" id="restoreBtn" title="Restore Image">✨</button>
+            <button class="action-btn clear" id="clearBtn" title="Clear All">🗑️</button>
+            <button class="action-btn screenshot" id="screenshotBtn" title="Screenshot">📸</button>
+            <button class="action-btn new" id="newImageBtn" title="New Image">🖼️</button>
+        </div>
+        
+        <!-- Achievement Popup -->
+        <div class="achievement-popup glass-panel" id="achievementPopup">
+            <div class="achievement-icon" id="achievementIcon">🏆</div>
+            <div class="achievement-text">
+                <h4 id="achievementTitle">Achievement Unlocked!</h4>
+                <p id="achievementDesc">First Blood</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="overlay" id="overlay"></div>
+    
+    <!-- Settings Panel -->
+    <div class="settings-panel glass-panel" id="settingsPanel">
+        <h3 class="settings-title">⚙️ Settings</h3>
+        
+        <div class="settings-tabs">
+            <button class="tab-btn active" data-tab="audio">🔊 Audio</button>
+            <button class="tab-btn" data-tab="visual">🎨 Visual</button>
+            <button class="tab-btn" data-tab="gameplay">🎮 Gameplay</button>
+        </div>
+        
+        <!-- Audio Tab -->
+        <div class="tab-content active" id="audioTab">
+            <div class="setting-section">
+                <div class="setting-section-title">🔊 Volume Controls</div>
+                <div class="setting-row">
+                    <span class="setting-label">Master Volume</span>
+                    <input type="range" class="slider" id="masterVolume" min="0" max="100" value="70">
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">SFX Volume</span>
+                    <input type="range" class="slider" id="sfxVolume" min="0" max="100" value="80">
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Music Volume</span>
+                    <input type="range" class="slider" id="musicVolume" min="0" max="100" value="50">
+                </div>
+            </div>
+            
+            <div class="setting-section">
+                <div class="setting-section-title">🎵 Background Music</div>
+                <div class="now-playing" id="nowPlaying">
+                    <div class="now-playing-icon">🎵</div>
+                    <div class="now-playing-info">
+                        <div class="now-playing-label">Now Playing</div>
+                        <div class="now-playing-title" id="nowPlayingTitle">None</div>
+                    </div>
+                    <div class="equalizer paused" id="equalizer">
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                    </div>
+                </div>
+                
+                <div class="music-tracks" id="musicTracks">
+                    <div class="music-track active" data-track="none">
+                        <span class="music-track-icon">🔇</span>
+                        <div class="music-track-info">
+                            <div class="music-track-name">None</div>
+                            <div class="music-track-desc">Silence</div>
+                        </div>
+                    </div>
+                    <div class="music-track" data-track="circus">
+                        <span class="music-track-icon">🎪</span>
+                        <div class="music-track-info">
+                            <div class="music-track-name">Circus Mayhem</div>
+                            <div class="music-track-desc">Upbeat carnival music</div>
+                        </div>
+                    </div>
+                    <div class="music-track" data-track="epic">
+                        <span class="music-track-icon">⚔️</span>
+                        <div class="music-track-info">
+                            <div class="music-track-name">Epic Battle</div>
+                            <div class="music-track-desc">Intense orchestral theme</div>
+                        </div>
+                    </div>
+                    <div class="music-track" data-track="lofi">
+                        <span class="music-track-icon">☕</span>
+                        <div class="music-track-info">
+                            <div class="music-track-name">Lo-fi Chill</div>
+                            <div class="music-track-desc">Relaxing beats</div>
+                        </div>
+                    </div>
+                    <div class="music-track" data-track="retro">
+                        <span class="music-track-icon">👾</span>
+                        <div class="music-track-info">
+                            <div class="music-track-name">Retro Arcade</div>
+                            <div class="music-track-desc">8-bit game music</div>
+                        </div>
+                    </div>
+                    <div class="music-track" data-track="dark">
+                        <span class="music-track-icon">🌑</span>
+                        <div class="music-track-info">
+                            <div class="music-track-name">Dark Ambient</div>
+                            <div class="music-track-desc">Mysterious atmosphere</div>
+                        </div>
+                    </div>
+                    <div class="music-track" data-track="comedy">
+                        <span class="music-track-icon">🤡</span>
+                        <div class="music-track-info">
+                            <div class="music-track-name">Comedy Cartoon</div>
+                            <div class="music-track-desc">Silly, bouncy music</div>
+                        </div>
+                    </div>
+                    <div class="music-track" data-track="custom" id="customMusicTrack">
+                        <span class="music-track-icon">📁</span>
+                        <div class="music-track-info">
+                            <div class="music-track-name">Upload Your Music</div>
+                            <div class="music-track-desc" id="customMusicName">Click to upload MP3/WAV</div>
+                        </div>
+                    </div>
+                </div>
+                <input type="file" id="musicFileInput" accept="audio/*" style="display: none;">
+            </div>
+        </div>
+        
+        <!-- Visual Tab -->
+        <div class="tab-content" id="visualTab">
+            <div class="setting-section">
+                <div class="setting-section-title">✨ Effects</div>
+                <div class="setting-row">
+                    <span class="setting-label">Particle Density</span>
+                    <input type="range" class="slider" id="particleDensity" min="10" max="100" value="70">
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Screen Shake</span>
+                    <div class="toggle active" id="screenShakeToggle"></div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Show Trails</span>
+                    <div class="toggle active" id="trailsToggle"></div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Glass Reflection</span>
+                    <div class="toggle active" id="glassToggle"></div>
+                </div>
+            </div>
+            
+            <div class="setting-section">
+                <div class="setting-section-title">🩸 Gore Settings</div>
+                <div class="setting-row">
+                    <span class="setting-label">Gore Level</span>
+                </div>
+                <div class="gore-selector">
+                    <button class="gore-btn" data-gore="off">Off</button>
+                    <button class="gore-btn" data-gore="light">Light</button>
+                    <button class="gore-btn active" data-gore="medium">Medium</button>
+                    <button class="gore-btn" data-gore="heavy">Heavy</button>
+                </div>
+                
+                <div class="setting-row" style="margin-top: 15px;">
+                    <span class="setting-label">Blood Color</span>
+                </div>
+                <div class="blood-colors">
+                    <div class="blood-color blood-red active" data-color="red" title="Blood Red"></div>
+                    <div class="blood-color blood-green" data-color="green" title="Slime Green"></div>
+                    <div class="blood-color blood-black" data-color="black" title="Oil Black"></div>
+                    <div class="blood-color blood-blue" data-color="blue" title="Alien Blue"></div>
+                    <div class="blood-color blood-purple" data-color="purple" title="Toxic Purple"></div>
+                    <div class="blood-color blood-yellow" data-color="yellow" title="Acid Yellow"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Gameplay Tab -->
+        <div class="tab-content" id="gameplayTab">
+            <div class="setting-section">
+                <div class="setting-section-title">🎮 Controls</div>
+                <div class="setting-row">
+                    <span class="setting-label">Haptic Feedback</span>
+                    <div class="toggle active" id="hapticToggle"></div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Auto-aim Assist</span>
+                    <div class="toggle" id="aimAssistToggle"></div>
+                </div>
+            </div>
+            
+            <div class="setting-section">
+                <div class="setting-section-title">📊 Stats</div>
+                <div class="setting-row">
+                    <span class="setting-label">Total Throws</span>
+                    <span class="setting-label" id="statThrows">0</span>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Total Cuts</span>
+                    <span class="setting-label" id="statCuts">0</span>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Max Combo</span>
+                    <span class="setting-label" id="statMaxCombo">0</span>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">High Score</span>
+                    <span class="setting-label" id="statHighScore">0</span>
+                </div>
+            </div>
+        </div>
+        
+        <button class="close-settings" id="closeSettings">Close</button>
+        
+        <div class="settings-footer">
+            Developed with <span>Karas Amir</span>
+        </div>
+    </div>
+
+    <script>
+        // ==================== AUDIO MANAGER ====================
+        class AudioManager {
+            constructor() {
+                this.context = null;
+                this.masterVolume = 0.7;
+                this.sfxVolume = 0.8;
+                this.musicVolume = 0.5;
+                this.initialized = false;
+                this.musicOscillators = [];
+                this.musicIntervals = [];
+                this.isMusicPlaying = false;
+                this.currentTrack = 'none';
+                this.customAudio = null;
+                this.customAudioLoaded = false;
+            }
+            
+            init() {
+                if (this.initialized) return;
+                try {
+                    this.context = new (window.AudioContext || window.webkitAudioContext)();
+                    if (this.context.state === 'suspended') {
+                        this.context.resume();
+                    }
+                    this.initialized = true;
+                } catch(e) {
+                    console.error('Audio init failed:', e);
+                }
+            }
+            
+            ensureContext() {
+                if (!this.initialized) this.init();
+                if (this.context && this.context.state === 'suspended') {
+                    this.context.resume();
+                }
+            }
+            
+            createNoise(duration) {
+                this.ensureContext();
+                if (!this.context) return null;
+                
+                const bufferSize = Math.floor(this.context.sampleRate * duration);
+                const buffer = this.context.createBuffer(1, bufferSize, this.context.sampleRate);
+                const output = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
+                
+                const noise = this.context.createBufferSource();
+                noise.buffer = buffer;
+                const gainNode = this.context.createGain();
+                const volume = this.masterVolume * this.sfxVolume * 0.3;
+                gainNode.gain.setValueAtTime(volume, this.context.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, this.context.currentTime + duration);
+                noise.connect(gainNode);
+                gainNode.connect(this.context.destination);
+                noise.start();
+                return gainNode;
+            }
+            
+            playOsc(freq, duration, type = 'sine', pan = 0) {
+                this.ensureContext();
+                if (!this.context) return;
+                
+                const osc = this.context.createOscillator();
+                const gain = this.context.createGain();
+                const panner = this.context.createStereoPanner();
+                
+                osc.type = type;
+                osc.frequency.value = freq;
+                panner.pan.value = Math.max(-1, Math.min(1, pan));
+                
+                const vol = this.masterVolume * this.sfxVolume * 0.25;
+                gain.gain.setValueAtTime(vol, this.context.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.context.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(panner);
+                panner.connect(this.context.destination);
+                
+                osc.start();
+                osc.stop(this.context.currentTime + duration);
+            }
+            
+            playThrow() {
+                this.ensureContext();
+                this.createNoise(0.1);
+                this.playOsc(300, 0.08, 'sine');
+            }
+            
+            playImpact(type, pan = 0) {
+                this.ensureContext();
+                
+                switch(type) {
+                    case 'egg':
+                        this.createNoise(0.15);
+                        this.playOsc(800 + Math.random() * 400, 0.08, 'square', pan);
+                        setTimeout(() => this.createNoise(0.1), 50);
+                        break;
+                    case 'tomato':
+                        this.createNoise(0.2);
+                        this.playOsc(200, 0.12, 'sine', pan);
+                        break;
+                    case 'pie':
+                        this.createNoise(0.3);
+                        this.playOsc(150, 0.15, 'sine', pan);
+                        break;
+                    case 'paint':
+                        this.createNoise(0.25);
+                        this.playOsc(400, 0.1, 'triangle', pan);
+                        break;
+                    case 'poop':
+                        this.playOsc(100 + Math.random() * 50, 0.2, 'sine', pan);
+                        this.createNoise(0.15);
+                        break;
+                    case 'rock':
+                    case 'brick':
+                        this.playOsc(80, 0.15, 'sine', pan);
+                        this.createNoise(0.08);
+                        this.playOsc(60, 0.2, 'triangle', pan);
+                        break;
+                    case 'waterBalloon':
+                        this.createNoise(0.3);
+                        this.playOsc(500, 0.1, 'sine', pan);
+                        break;
+                    default:
+                        this.createNoise(0.15);
+                        this.playOsc(300, 0.1, 'sine', pan);
+                }
+            }
+            
+            // Different sounds for each cutting tool
+            playKnifeSlice(pan = 0) {
+                this.ensureContext();
+                // Sharp, clean slice sound
+                this.playOsc(1500, 0.05, 'sawtooth', pan);
+                setTimeout(() => this.playOsc(1200, 0.06, 'triangle', pan), 20);
+                this.createNoise(0.08);
+            }
+            
+            playScissorsCut(pan = 0) {
+                this.ensureContext();
+                // Snipping, clicking sound
+                this.playOsc(2000, 0.03, 'square', pan);
+                setTimeout(() => this.playOsc(1800, 0.03, 'square', pan), 40);
+                setTimeout(() => this.playOsc(2200, 0.03, 'square', pan), 80);
+                this.createNoise(0.05);
+            }
+            
+            playAxeChop(pan = 0) {
+                this.ensureContext();
+                // Heavy, brutal chop sound
+                this.playOsc(150, 0.2, 'sawtooth', pan);
+                this.playOsc(80, 0.25, 'sine', pan);
+                this.createNoise(0.2);
+                setTimeout(() => {
+                    this.playOsc(100, 0.15, 'triangle', pan);
+                    this.createNoise(0.15);
+                }, 50);
+            }
+            
+            playCombo(combo) {
+                this.ensureContext();
+                const freq = 400 + (combo * 40);
+                this.playOsc(freq, 0.1, 'sine');
+                setTimeout(() => this.playOsc(freq * 1.25, 0.1, 'sine'), 50);
+            }
+            
+            playAchievement() {
+                this.ensureContext();
+                [523, 659, 784, 1047].forEach((freq, i) => {
+                    setTimeout(() => this.playOsc(freq, 0.2, 'sine'), i * 100);
+                });
+            }
+            
+            // Music System
+            stopMusic() {
+                this.isMusicPlaying = false;
+                this.musicOscillators.forEach(osc => {
+                    try { osc.stop(); } catch(e) {}
+                });
+                this.musicOscillators = [];
+                this.musicIntervals.forEach(i => clearInterval(i));
+                this.musicIntervals = [];
+                
+                // Stop custom audio if playing
+                if (this.customAudio) {
+                    this.customAudio.pause();
+                    this.customAudio.currentTime = 0;
+                }
+            }
+            
+            loadCustomMusic(file) {
+                return new Promise((resolve, reject) => {
+                    const url = URL.createObjectURL(file);
+                    this.customAudio = new Audio(url);
+                    this.customAudio.loop = true;
+                    this.customAudio.volume = this.masterVolume * this.musicVolume;
+                    this.customAudio.onloadeddata = () => {
+                        this.customAudioLoaded = true;
+                        resolve();
+                    };
+                    this.customAudio.onerror = reject;
+                });
+            }
+            
+            playCustomMusic() {
+                if (this.customAudio && this.customAudioLoaded) {
+                    this.customAudio.volume = this.masterVolume * this.musicVolume;
+                    this.customAudio.play();
+                    this.isMusicPlaying = true;
+                    this.currentTrack = 'custom';
+                }
+            }
+            
+            playMusic(track) {
+                this.stopMusic();
+                if (track === 'none') {
+                    this.currentTrack = 'none';
+                    return;
+                }
+                
+                if (track === 'custom') {
+                    this.playCustomMusic();
+                    return;
+                }
+                
+                this.ensureContext();
+                this.isMusicPlaying = true;
+                this.currentTrack = track;
+                
+                const vol = this.masterVolume * this.musicVolume * 0.15;
+                
+                switch(track) {
+                    case 'circus': this.playCircusMusic(vol); break;
+                    case 'epic': this.playEpicMusic(vol); break;
+                    case 'lofi': this.playLofiMusic(vol); break;
+                    case 'retro': this.playRetroMusic(vol); break;
+                    case 'dark': this.playDarkMusic(vol); break;
+                    case 'comedy': this.playComedyMusic(vol); break;
+                }
+            }
+            
+            playMusicNote(freq, duration, type, vol) {
+                if (!this.isMusicPlaying || !this.context) return;
+                const osc = this.context.createOscillator();
+                const gain = this.context.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(vol, this.context.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.context.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.context.destination);
+                osc.start();
+                osc.stop(this.context.currentTime + duration);
+            }
+            
+            playCircusMusic(vol) {
+                const notes = [523, 587, 659, 698, 784, 698, 659, 587];
+                let i = 0;
+                const interval = setInterval(() => {
+                    if (!this.isMusicPlaying) { clearInterval(interval); return; }
+                    this.playMusicNote(notes[i % notes.length], 0.2, 'square', vol);
+                    this.playMusicNote(notes[i % notes.length] / 2, 0.25, 'triangle', vol * 0.7);
+                    i++;
+                }, 200);
+                this.musicIntervals.push(interval);
+            }
+            
+            playEpicMusic(vol) {
+                const bass = [110, 130, 146, 110];
+                const melody = [440, 523, 659, 784, 659, 523];
+                let i = 0, j = 0;
+                
+                const bassInt = setInterval(() => {
+                    if (!this.isMusicPlaying) { clearInterval(bassInt); return; }
+                    this.playMusicNote(bass[i % bass.length], 0.7, 'sawtooth', vol);
+                    i++;
+                }, 800);
+                
+                const melodyInt = setInterval(() => {
+                    if (!this.isMusicPlaying) { clearInterval(melodyInt); return; }
+                    this.playMusicNote(melody[j % melody.length], 0.25, 'triangle', vol * 0.8);
+                    j++;
+                }, 400);
+                
+                this.musicIntervals.push(bassInt, melodyInt);
+            }
+            
+            playLofiMusic(vol) {
+                const chords = [[261, 329, 392], [293, 369, 440], [329, 415, 493], [261, 329, 392]];
+                let i = 0;
+                const interval = setInterval(() => {
+                    if (!this.isMusicPlaying) { clearInterval(interval); return; }
+                    chords[i % chords.length].forEach(f => this.playMusicNote(f, 1.5, 'sine', vol * 0.6));
+                    i++;
+                }, 2000);
+                this.musicIntervals.push(interval);
+            }
+            
+            playRetroMusic(vol) {
+                const melody = [523, 659, 784, 659, 523, 392, 523, 659];
+                let i = 0;
+                const interval = setInterval(() => {
+                    if (!this.isMusicPlaying) { clearInterval(interval); return; }
+                    this.playMusicNote(melody[i % melody.length], 0.1, 'square', vol);
+                    if (i % 2 === 0) this.playMusicNote(130, 0.12, 'square', vol * 0.7);
+                    i++;
+                }, 150);
+                this.musicIntervals.push(interval);
+            }
+            
+            playDarkMusic(vol) {
+                if (!this.context) return;
+                const osc1 = this.context.createOscillator();
+                const osc2 = this.context.createOscillator();
+                const gain1 = this.context.createGain();
+                const gain2 = this.context.createGain();
+                
+                osc1.type = 'sine';
+                osc1.frequency.value = 55;
+                osc2.type = 'sine';
+                osc2.frequency.value = 82;
+                
+                gain1.gain.value = vol * 0.5;
+                gain2.gain.value = vol * 0.3;
+                
+                osc1.connect(gain1);
+                osc2.connect(gain2);
+                gain1.connect(this.context.destination);
+                gain2.connect(this.context.destination);
+                
+                osc1.start();
+                osc2.start();
+                
+                this.musicOscillators.push(osc1, osc2);
+                
+                const interval = setInterval(() => {
+                    if (!this.isMusicPlaying) { clearInterval(interval); return; }
+                    if (Math.random() > 0.7) {
+                        this.playMusicNote(200 + Math.random() * 100, 1.5, 'sine', vol * 0.4);
+                    }
+                }, 3000);
+                this.musicIntervals.push(interval);
+            }
+            
+            playComedyMusic(vol) {
+                const notes = [523, 659, 784, 880, 784, 659, 523, 392];
+                let i = 0;
+                const interval = setInterval(() => {
+                    if (!this.isMusicPlaying) { clearInterval(interval); return; }
+                    this.playMusicNote(notes[i % notes.length], 0.12, 'square', vol);
+                    this.playMusicNote(notes[i % notes.length] * 2, 0.08, 'sine', vol * 0.5);
+                    i++;
+                }, 180);
+                this.musicIntervals.push(interval);
+            }
+            
+            setMusicVolume(vol) {
+                this.musicVolume = vol;
+                if (this.customAudio) {
+                    this.customAudio.volume = this.masterVolume * vol;
+                }
+                if (this.isMusicPlaying && this.currentTrack !== 'none' && this.currentTrack !== 'custom') {
+                    this.playMusic(this.currentTrack);
+                }
+            }
+        }
+
+        // ==================== BLOOD SYSTEM ====================
+        class BloodDrop {
+            constructor(x, y, color, goreLevel, size = null) {
+                this.x = x;
+                this.y = y;
+                this.startY = y;
+                this.color = color;
+                const sizeMultiplier = goreLevel === 'heavy' ? 1.5 : goreLevel === 'light' ? 0.5 : 1;
+                this.size = size || (2 + Math.random() * 4) * sizeMultiplier;
+                this.speed = 0.5 + Math.random() * 2;
+                this.maxSpeed = 3 + Math.random() * 2;
+                this.active = true;
+                this.pooled = false;
+                this.dripped = 0;
+                this.maxDrip = 100 + Math.random() * 200;
+                this.wobble = Math.random() * 0.5;
+                this.wobbleSpeed = 0.1 + Math.random() * 0.1;
+                this.age = 0;
+            }
+            
+            update() {
+                if (!this.active) return false;
+                this.age++;
+                this.speed = Math.min(this.speed + 0.02, this.maxSpeed);
+                this.y += this.speed;
+                this.x += Math.sin(this.age * this.wobbleSpeed) * this.wobble;
+                this.dripped = this.y - this.startY;
+                if (this.dripped > this.maxDrip) {
+                    this.pooled = true;
+                    this.active = false;
+                }
+                return this.active;
+            }
+            
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, 1 - (this.dripped / this.maxDrip) * 0.3);
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.startY);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = this.size * 0.7;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(this.x, this.y, this.size * 0.6, this.size, 0, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        class BloodPool {
+            constructor(x, y, color, size) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = size;
+                this.targetSize = size * 2;
+                this.opacity = 0.9;
+                this.age = 0;
+            }
+            
+            update() {
+                this.age++;
+                this.size += (this.targetSize - this.size) * 0.05;
+                if (this.age > 500) this.opacity -= 0.001;
+                return this.opacity > 0;
+            }
+            
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = this.opacity;
+                ctx.beginPath();
+                ctx.ellipse(this.x, this.y, this.size, this.size * 0.4, 0, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        class BloodSystem {
+            constructor() {
+                this.drops = [];
+                this.pools = [];
+                this.cuts = [];
+                this.goreLevel = 'medium';
+                this.bloodColor = { primary: '#8b0000', secondary: '#4a0000' };
+            }
+            
+            setGoreLevel(level) { this.goreLevel = level; }
+            
+            setColor(colorName) {
+                const colors = {
+                    red: { primary: '#8b0000', secondary: '#4a0000' },
+                    green: { primary: '#006400', secondary: '#003300' },
+                    black: { primary: '#1a1a1a', secondary: '#000000' },
+                    blue: { primary: '#000066', secondary: '#000033' },
+                    purple: { primary: '#4b0082', secondary: '#2d004d' },
+                    yellow: { primary: '#cc8800', secondary: '#996600' }
+                };
+                this.bloodColor = colors[colorName] || colors.red;
+            }
+            
+            addCut(startX, startY, endX, endY, toolType = 'knife') {
+                if (this.goreLevel === 'off') return;
+                
+                const dx = endX - startX;
+                const dy = endY - startY;
+                const length = Math.sqrt(dx * dx + dy * dy);
+                
+                // Different cut styles based on tool
+                let cutWidth, bloodAmount, cutStyle;
+                
+                switch(toolType) {
+                    case 'knife':
+                        cutWidth = 2 + Math.random();
+                        bloodAmount = Math.floor(length / 25);
+                        cutStyle = 'clean';
+                        break;
+                    case 'scissors':
+                        cutWidth = 1.5;
+                        bloodAmount = Math.floor(length / 40);
+                        cutStyle = 'dotted';
+                        break;
+                    case 'axe':
+                        cutWidth = 6 + Math.random() * 3;
+                        bloodAmount = Math.floor(length / 12);
+                        cutStyle = 'rough';
+                        break;
+                    default:
+                        cutWidth = 3;
+                        bloodAmount = Math.floor(length / 20);
+                        cutStyle = 'clean';
+                }
+                
+                bloodAmount *= (this.goreLevel === 'heavy' ? 2 : this.goreLevel === 'light' ? 0.5 : 1);
+                
+                this.cuts.push({ 
+                    startX, startY, endX, endY, 
+                    opacity: 1, 
+                    width: cutWidth,
+                    style: cutStyle,
+                    toolType
+                });
+                
+                // Add blood drops
+                for (let i = 0; i < bloodAmount; i++) {
+                    const t = Math.random();
+                    const spreadX = toolType === 'axe' ? 15 : toolType === 'scissors' ? 5 : 8;
+                    const x = startX + dx * t + (Math.random() - 0.5) * spreadX;
+                    const y = startY + dy * t;
+                    const dropSize = toolType === 'axe' ? 4 + Math.random() * 4 : null;
+                    
+                    setTimeout(() => {
+                        if (this.goreLevel !== 'off') {
+                            this.drops.push(new BloodDrop(x, y, this.bloodColor.primary, this.goreLevel, dropSize));
+                        }
+                    }, i * (toolType === 'axe' ? 50 : 100));
+                }
+            }
+            
+            update() {
+                this.drops = this.drops.filter(drop => {
+                    const active = drop.update();
+                    if (drop.pooled) {
+                        this.pools.push(new BloodPool(drop.x, drop.y, this.bloodColor.secondary, drop.size));
+                    }
+                    return active;
+                });
+                this.pools = this.pools.filter(pool => pool.update());
+            }
+            
+            draw(ctx) {
+                this.pools.forEach(pool => pool.draw(ctx));
+                this.cuts.forEach(cut => {
+                    ctx.save();
+                    ctx.globalAlpha = cut.opacity;
+                    ctx.beginPath();
+                    
+                    if (cut.style === 'dotted') {
+                        // Scissors - zigzag dotted line
+                        ctx.setLineDash([5, 5]);
+                        ctx.moveTo(cut.startX, cut.startY);
+                        ctx.lineTo(cut.endX, cut.endY);
+                    } else if (cut.style === 'rough') {
+                        // Axe - rough jagged line
+                        const dx = cut.endX - cut.startX;
+                        const dy = cut.endY - cut.startY;
+                        const steps = Math.floor(Math.sqrt(dx*dx + dy*dy) / 10);
+                        ctx.moveTo(cut.startX, cut.startY);
+                        for (let i = 1; i <= steps; i++) {
+                            const t = i / steps;
+                            const jitterX = (Math.random() - 0.5) * 8;
+                            const jitterY = (Math.random() - 0.5) * 8;
+                            ctx.lineTo(
+                                cut.startX + dx * t + jitterX,
+                                cut.startY + dy * t + jitterY
+                            );
+                        }
+                    } else {
+                        // Knife - clean line
+                        ctx.moveTo(cut.startX, cut.startY);
+                        ctx.lineTo(cut.endX, cut.endY);
+                    }
+                    
+                    ctx.strokeStyle = this.bloodColor.secondary;
+                    ctx.lineWidth = cut.width;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.restore();
+                });
+                this.drops.forEach(drop => drop.draw(ctx));
+            }
+            
+            clear() {
+                this.drops = [];
+                this.pools = [];
+                this.cuts = [];
+            }
+        }
+
+        // ==================== PARTICLE SYSTEM ====================
+        class Particle {
+            constructor(x, y, options = {}) {
+                this.x = x;
+                this.y = y;
+                this.vx = options.vx || (Math.random() - 0.5) * 10;
+                this.vy = options.vy || (Math.random() - 0.5) * 10;
+                this.gravity = options.gravity !== undefined ? options.gravity : 0.3;
+                this.friction = options.friction || 0.99;
+                this.life = options.life || 1;
+                this.decay = options.decay || 0.02;
+                this.size = options.size || 5;
+                this.color = options.color || '#ffffff';
+                this.type = options.type || 'circle';
+                this.rotation = options.rotation || 0;
+                this.rotationSpeed = options.rotationSpeed || (Math.random() - 0.5) * 0.2;
+                this.opacity = 1;
+            }
+            
+            update() {
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.rotation += this.rotationSpeed;
+                this.life -= this.decay;
+                this.opacity = Math.max(0, this.life);
+                return this.life > 0;
+            }
+            
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = this.opacity;
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                if (this.type === 'shell') {
+                    ctx.beginPath();
+                    ctx.moveTo(-this.size, 0);
+                    ctx.lineTo(0, -this.size);
+                    ctx.lineTo(this.size, 0);
+                    ctx.closePath();
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                    ctx.strokeStyle = '#d4a574';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+        
+        class ParticleSystem {
+            constructor() {
+                this.particles = [];
+                this.splatters = [];
+                this.densityMultiplier = 0.7;
+            }
+            
+            setDensity(density) { this.densityMultiplier = density / 100; }
+            
+            createExplosion(x, y, type) {
+                const count = Math.floor(25 * this.densityMultiplier);
+                const config = this.getTypeConfig(type);
+                
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 3 + Math.random() * 8;
+                    this.particles.push(new Particle(x, y, {
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 3,
+                        color: config.colors[Math.floor(Math.random() * config.colors.length)],
+                        size: config.particleSize * (0.5 + Math.random()),
+                        type: 'circle',
+                        decay: 0.015 + Math.random() * 0.02,
+                        gravity: config.gravity
+                    }));
+                }
+                
+                if (type === 'egg') {
+                    for (let i = 0; i < 6; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const speed = 4 + Math.random() * 4;
+                        this.particles.push(new Particle(x, y, {
+                            vx: Math.cos(angle) * speed,
+                            vy: Math.sin(angle) * speed - 4,
+                            color: '#f5f0e6',
+                            size: 5 + Math.random() * 3,
+                            type: 'shell',
+                            decay: 0.01,
+                            rotationSpeed: (Math.random() - 0.5) * 0.3,
+                            gravity: 0.4
+                        }));
+                    }
+                }
+                
+                this.createSplatter(x, y, config);
+            }
+            
+            createSplatter(x, y, config) {
+                const splatter = {
+                    x, y,
+                    size: config.splatSize * (0.8 + Math.random() * 0.4),
+                    color: config.colors[0],
+                    opacity: 0.9,
+                    points: []
+                };
+                const numPoints = 10 + Math.floor(Math.random() * 6);
+                for (let i = 0; i < numPoints; i++) {
+                    const angle = (i / numPoints) * Math.PI * 2;
+                    const radius = splatter.size * (0.6 + Math.random() * 0.5);
+                    splatter.points.push({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+                }
+                this.splatters.push(splatter);
+            }
+            
+            getTypeConfig(type) {
+                const configs = {
+                    egg: { colors: ['#ffd93d', '#ffeb85', '#fff4b8'], particleSize: 5, splatSize: 45, gravity: 0.25 },
+                    tomato: { colors: ['#ff4444', '#ff6b6b', '#ee2222'], particleSize: 5, splatSize: 40, gravity: 0.3 },
+                    pie: { colors: ['#fffef0', '#ffefd5', '#fff8dc'], particleSize: 7, splatSize: 60, gravity: 0.2 },
+                    paint: { colors: ['#ff006e', '#00d4ff', '#00ff88', '#ffee00'], particleSize: 5, splatSize: 50, gravity: 0.3 },
+                    poop: { colors: ['#8b4513', '#654321', '#5c4033'], particleSize: 6, splatSize: 35, gravity: 0.35 },
+                    rock: { colors: ['#666666', '#888888', '#555555'], particleSize: 3, splatSize: 15, gravity: 0.5 },
+                    brick: { colors: ['#b35a2c', '#8b4513', '#a0522d'], particleSize: 4, splatSize: 20, gravity: 0.5 },
+                    waterBalloon: { colors: ['#87ceeb', '#add8e6', '#00bfff'], particleSize: 6, splatSize: 55, gravity: 0.4 }
+                };
+                return configs[type] || configs.egg;
+            }
+            
+            update() { this.particles = this.particles.filter(p => p.update()); }
+            
+            drawParticles(ctx) { this.particles.forEach(p => p.draw(ctx)); }
+            
+            drawSplatters(ctx) {
+                this.splatters.forEach(splat => {
+                    ctx.save();
+                    ctx.globalAlpha = splat.opacity;
+                    ctx.translate(splat.x, splat.y);
+                    ctx.beginPath();
+                    if (splat.points.length > 0) {
+                        ctx.moveTo(splat.points[0].x, splat.points[0].y);
+                        for (let i = 1; i < splat.points.length; i++) {
+                            const p1 = splat.points[i];
+                            const p2 = splat.points[(i + 1) % splat.points.length];
+                            ctx.quadraticCurveTo(p1.x, p1.y, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+                        }
+                        ctx.closePath();
+                    }
+                    ctx.fillStyle = splat.color;
+                    ctx.fill();
+                    ctx.restore();
+                });
+            }
+            
+            clearAll() { this.particles = []; this.splatters = []; }
+            undoLast() { if (this.splatters.length > 0) this.splatters.pop(); }
+        }
+
+        // ==================== PROJECTILE ====================
+        class Projectile {
+            constructor(startX, startY, targetX, targetY, type, aimAssist = false) {
+                this.x = startX;
+                this.y = startY;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.type = type;
+                this.aimAssist = aimAssist;
+                
+                const dx = targetX - startX;
+                const dy = targetY - startY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (aimAssist) {
+                    // Auto-aim: Direct path to target with perfect accuracy
+                    const time = Math.max(0.25, dist / 800);
+                    this.vx = dx / (time * 60);
+                    this.vy = dy / (time * 60);
+                    this.gravity = 0; // No gravity for perfect aim
+                    this.homingStrength = 0.15; // Slight homing for guaranteed hit
+                } else {
+                    // Normal physics with arc
+                    const time = Math.max(0.35, dist / 600);
+                    this.vx = dx / (time * 60);
+                    const upwardBoost = targetY < startY * 0.3 ? 12 : 10;
+                    this.vy = (dy / (time * 60)) - upwardBoost;
+                    this.gravity = 0.32;
+                    this.homingStrength = 0;
+                }
+                
+                this.rotation = 0;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.2;
+                this.size = this.getSize();
+                this.emoji = this.getEmoji();
+                this.trail = [];
+                this.active = true;
+                this.reachedTarget = false;
+            }
+            
+            getSize() {
+                const sizes = { egg: 28, tomato: 30, pie: 38, paint: 26, poop: 30, rock: 24, brick: 32, waterBalloon: 34 };
+                return sizes[this.type] || 28;
+            }
+            
+            getEmoji() {
+                const emojis = { egg: '🥚', tomato: '🍅', pie: '🥧', paint: '🎨', poop: '💩', rock: '🪨', brick: '🧱', waterBalloon: '💧' };
+                return emojis[this.type] || '🥚';
+            }
+            
+            update(canvasWidth, canvasHeight) {
+                if (!this.active) return false;
+                
+                // Apply homing if aim assist is enabled
+                if (this.aimAssist && this.homingStrength > 0) {
+                    const dx = this.targetX - this.x;
+                    const dy = this.targetY - this.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist > 5) {
+                        this.vx += (dx / dist) * this.homingStrength;
+                        this.vy += (dy / dist) * this.homingStrength;
+                    }
+                }
+                
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.rotation += this.rotationSpeed;
+                
+                this.trail.push({ x: this.x, y: this.y, opacity: 1 });
+                if (this.trail.length > 12) this.trail.shift();
+                this.trail.forEach((p, i) => p.opacity = (i + 1) / this.trail.length);
+                
+                // Check if projectile reached target
+                const distToTarget = Math.sqrt(
+                    Math.pow(this.x - this.targetX, 2) + 
+                    Math.pow(this.y - this.targetY, 2)
+                );
+                
+                // With aim assist, hit when very close to target
+                // Without aim assist, use the old method
+                if (this.aimAssist) {
+                    if (distToTarget < 30) {
+                        this.x = this.targetX;
+                        this.y = this.targetY;
+                        this.reachedTarget = true;
+                    }
+                } else {
+                    const inBoundsX = this.x >= 0 && this.x <= canvasWidth;
+                    const inBoundsY = this.y >= 0 && this.y <= canvasHeight;
+                    const nearTarget = Math.abs(this.y - this.targetY) < 40;
+                    const falling = this.vy > 0;
+                    
+                    if (falling && inBoundsX && inBoundsY && nearTarget) {
+                        this.reachedTarget = true;
+                    }
+                }
+                
+                return this.active;
+            }
+            
+            draw(ctx, showTrails) {
+                if (showTrails && this.trail.length > 1) {
+                    ctx.save();
+                    for (let i = 1; i < this.trail.length; i++) {
+                        ctx.globalAlpha = this.trail[i].opacity * 0.4;
+                        ctx.beginPath();
+                        ctx.arc(this.trail[i].x, this.trail[i].y, this.size * 0.2 * this.trail[i].opacity, 0, Math.PI * 2);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+                
+                ctx.save();
+                ctx.globalAlpha = 0.3;
+                ctx.beginPath();
+                ctx.ellipse(this.x + 3, this.y + 8, this.size * 0.5, this.size * 0.25, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#000000';
+                ctx.fill();
+                ctx.restore();
+                
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                ctx.font = `${this.size}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, 0, 0);
+                ctx.restore();
+            }
+        }
+
+        // ==================== GAME CLASS ====================
+        class Game {
+            constructor() {
+                this.loadingScreen = document.getElementById('loadingScreen');
+                this.uploadScreen = document.getElementById('uploadScreen');
+                this.gameContainer = document.getElementById('gameContainer');
+                this.canvasContainer = document.getElementById('canvasContainer');
+                this.photoFrame = document.getElementById('photoFrame');
+                this.frameInner = document.getElementById('frameInner');
+                
+                this.imageCanvas = document.getElementById('imageCanvas');
+                this.cutCanvas = document.getElementById('cutCanvas');
+                this.bloodCanvas = document.getElementById('bloodCanvas');
+                this.effectsCanvas = document.getElementById('effectsCanvas');
+                this.projectileCanvas = document.getElementById('projectileCanvas');
+                
+                this.imageCtx = this.imageCanvas.getContext('2d');
+                this.cutCtx = this.cutCanvas.getContext('2d');
+                this.bloodCtx = this.bloodCanvas.getContext('2d');
+                this.effectsCtx = this.effectsCanvas.getContext('2d');
+                this.projectileCtx = this.projectileCanvas.getContext('2d');
+                
+                this.particleSystem = new ParticleSystem();
+                this.bloodSystem = new BloodSystem();
+                this.audioManager = new AudioManager();
+                this.projectiles = [];
+                
+                this.image = null;
+                this.originalImageData = null;
+                this.canvasWidth = 0;
+                this.canvasHeight = 0;
+                this.gameActive = false;
+                
+                this.score = 0;
+                this.combo = 0;
+                this.maxCombo = 0;
+                this.comboTimer = null;
+                this.selectedWeapon = 'egg';
+                this.currentFrame = 'classic';
+                
+                this.isCutting = false;
+                this.cutPath = [];
+                
+                this.stats = {
+                    throws: 0,
+                    cuts: 0,
+                    maxCombo: 0,
+                    highScore: parseInt(localStorage.getItem('splatterHighScore')) || 0
+                };
+                
+                this.settings = {
+                    screenShake: true,
+                    haptic: true,
+                    showTrails: true,
+                    glass: true,
+                    aimAssist: false
+                };
+                
+                this.achievements = {};
+                this.history = [];
+                
+                // Frame zoom
+                this.frameScale = 1;
+                this.minFrameScale = 0.7;
+                this.maxFrameScale = 1.35;
+
+                // Screen damage layer (for brick hits)
+                this.damageCanvas = document.getElementById('damageCanvas');
+                this.damageCtx = this.damageCanvas.getContext('2d');
+                this.crackIntensity = 0;
+
+                // Show loading screen then notice screen
+                setTimeout(() => {
+                    this.loadingScreen.classList.add('hidden');
+                    document.getElementById('noticeScreen').classList.remove('hidden');
+                    this.setupEventListeners();
+                    this.setupBackgroundParticles();
+                    this.loadStats();
+                    this.animate();
+                }, 2500);
+            }
+            
+            loadStats() {
+                document.getElementById('statHighScore').textContent = this.stats.highScore;
+            }
+            
+            saveStats() {
+                if (this.score > this.stats.highScore) {
+                    this.stats.highScore = this.score;
+                    localStorage.setItem('splatterHighScore', this.score);
+                    document.getElementById('statHighScore').textContent = this.stats.highScore;
+                }
+            }
+            
+            setupEventListeners() {
+                // Notice start
+                const noticeStartBtn = document.getElementById('noticeStartBtn');
+                noticeStartBtn.addEventListener('click', () => {
+                    document.getElementById('noticeScreen').classList.add('hidden');
+                    this.uploadScreen.classList.remove('hidden');
+                    // Ensure audio can start on user gesture if needed
+                    this.audioManager.init();
+                });
+
+                // Frame zoom controls
+                document.getElementById('zoomInBtn').addEventListener('click', () => this.setFrameScale(this.frameScale + 0.08));
+                document.getElementById('zoomOutBtn').addEventListener('click', () => this.setFrameScale(this.frameScale - 0.08));
+
+                const uploadBox = document.getElementById('uploadBox');
+                const uploadBtn = document.getElementById('uploadBtn');
+                const fileInput = document.getElementById('fileInput');
+                
+                uploadBox.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    uploadBox.classList.add('dragover');
+                });
+                uploadBox.addEventListener('dragleave', () => uploadBox.classList.remove('dragover'));
+                uploadBox.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    uploadBox.classList.remove('dragover');
+                    const file = e.dataTransfer.files[0];
+                    if (file && file.type.startsWith('image/')) this.loadImage(file);
+                });
+                
+                uploadBox.addEventListener('click', (e) => {
+                    if (e.target !== uploadBtn) fileInput.click();
+                });
+                uploadBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    fileInput.click();
+                });
+                fileInput.addEventListener('change', (e) => {
+                    if (e.target.files[0]) {
+                        this.loadImage(e.target.files[0]);
+                        e.target.value = '';
+                    }
+                });
+                
+                this.projectileCanvas.addEventListener('mousedown', (e) => this.handleStart(e));
+                this.projectileCanvas.addEventListener('mousemove', (e) => this.handleMove(e));
+                this.projectileCanvas.addEventListener('mouseup', (e) => this.handleEnd(e));
+                this.projectileCanvas.addEventListener('mouseleave', () => this.handleEnd(null));
+                
+                this.projectileCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); this.handleStart(e.touches[0]); }, { passive: false });
+                this.projectileCanvas.addEventListener('touchmove', (e) => { e.preventDefault(); this.handleMove(e.touches[0]); }, { passive: false });
+                this.projectileCanvas.addEventListener('touchend', (e) => { e.preventDefault(); this.handleEnd(e.changedTouches[0]); }, { passive: false });
+                
+                document.querySelectorAll('.weapon-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelector('.weapon-btn.active')?.classList.remove('active');
+                        btn.classList.add('active');
+                        this.selectedWeapon = btn.dataset.weapon;
+                        this.updateCursor();
+                    });
+                });
+                
+                document.querySelectorAll('.frame-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelector('.frame-btn.active')?.classList.remove('active');
+                        btn.classList.add('active');
+                        this.setFrame(btn.dataset.frame);
+                    });
+                });
+                
+                document.addEventListener('keydown', (e) => {
+                    const weapons = ['egg', 'tomato', 'pie', 'paint', 'poop', 'rock', 'brick', 'waterBalloon', 'knife', 'scissors', 'axe'];
+                    const num = e.key === '-' ? 10 : e.key === '0' ? 9 : parseInt(e.key) - 1;
+                    if (num >= 0 && num < weapons.length) {
+                        document.querySelector('.weapon-btn.active')?.classList.remove('active');
+                        document.querySelector(`[data-weapon="${weapons[num]}"]`)?.classList.add('active');
+                        this.selectedWeapon = weapons[num];
+                        this.updateCursor();
+                    }
+                });
+                
+                document.getElementById('undoBtn').addEventListener('click', () => this.undo());
+                document.getElementById('wipeBloodBtn').addEventListener('click', () => this.wipeBlood());
+                document.getElementById('restoreBtn').addEventListener('click', () => this.restore());
+                document.getElementById('clearBtn').addEventListener('click', () => this.clearAll());
+                document.getElementById('screenshotBtn').addEventListener('click', () => this.takeScreenshot());
+                document.getElementById('newImageBtn').addEventListener('click', () => this.newImage());
+                
+                document.getElementById('musicBtn').addEventListener('click', () => this.toggleMusic());
+                
+                document.getElementById('settingsBtn').addEventListener('click', () => this.openSettings());
+                document.getElementById('closeSettings').addEventListener('click', () => this.closeSettings());
+                document.getElementById('overlay').addEventListener('click', () => this.closeSettings());
+                
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                        btn.classList.add('active');
+                        document.getElementById(btn.dataset.tab + 'Tab').classList.add('active');
+                    });
+                });
+                
+                document.getElementById('masterVolume').addEventListener('input', (e) => {
+                    this.audioManager.masterVolume = e.target.value / 100;
+                });
+                document.getElementById('sfxVolume').addEventListener('input', (e) => {
+                    this.audioManager.sfxVolume = e.target.value / 100;
+                });
+                document.getElementById('musicVolume').addEventListener('input', (e) => {
+                    this.audioManager.setMusicVolume(e.target.value / 100);
+                });
+                
+                document.getElementById('particleDensity').addEventListener('input', (e) => {
+                    this.particleSystem.setDensity(e.target.value);
+                });
+                
+                document.querySelectorAll('.toggle').forEach(toggle => {
+                    toggle.addEventListener('click', () => {
+                        toggle.classList.toggle('active');
+                        const setting = toggle.id.replace('Toggle', '');
+                        this.settings[setting] = toggle.classList.contains('active');
+                        if (setting === 'glass') {
+                            document.getElementById('glassOverlay').style.display = this.settings.glass ? 'block' : 'none';
+                        }
+                        if (setting === 'aimAssist') {
+                            this.settings.aimAssist = toggle.classList.contains('active');
+                        }
+                    });
+                });
+                
+                document.querySelectorAll('.gore-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.gore-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.bloodSystem.setGoreLevel(btn.dataset.gore);
+                    });
+                });
+                
+                document.querySelectorAll('.blood-color').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.blood-color').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.bloodSystem.setColor(btn.dataset.color);
+                    });
+                });
+                
+                document.querySelectorAll('.music-track').forEach(track => {
+                    track.addEventListener('click', () => {
+                        if (track.dataset.track === 'custom') {
+                            document.getElementById('musicFileInput').click();
+                            return;
+                        }
+                        document.querySelectorAll('.music-track').forEach(t => t.classList.remove('active'));
+                        track.classList.add('active');
+                        this.playMusic(track.dataset.track);
+                    });
+                });
+                
+                // Custom music file upload
+                document.getElementById('musicFileInput').addEventListener('change', async (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        try {
+                            await this.audioManager.loadCustomMusic(file);
+                            document.getElementById('customMusicName').textContent = file.name;
+                            document.querySelectorAll('.music-track').forEach(t => t.classList.remove('active'));
+                            document.getElementById('customMusicTrack').classList.add('active');
+                            this.playMusic('custom');
+                        } catch (err) {
+                            alert('Failed to load music file');
+                        }
+                        e.target.value = '';
+                    }
+                });
+            }
+            
+            updateCursor() {
+                document.body.classList.remove('knife-mode', 'scissors-mode', 'axe-mode', 'throw-mode');
+                if (this.selectedWeapon === 'knife') {
+                    document.body.classList.add('knife-mode');
+                } else if (this.selectedWeapon === 'scissors') {
+                    document.body.classList.add('scissors-mode');
+                } else if (this.selectedWeapon === 'axe') {
+                    document.body.classList.add('axe-mode');
+                } else {
+                    document.body.classList.add('throw-mode');
+                }
+            }
+            
+            isKnifeWeapon() {
+                return ['knife', 'scissors', 'axe'].includes(this.selectedWeapon);
+            }
+            
+            setFrameScale(scale) {
+                this.frameScale = Math.max(this.minFrameScale, Math.min(this.maxFrameScale, scale));
+                // Scale the entire canvas container (frame + image) without changing internal canvas resolution
+                this.canvasContainer.style.transform = `translate(-50%, -50%) scale(${this.frameScale})`;
+            }
+
+            getCanvasCoords(e) {
+                const rect = this.projectileCanvas.getBoundingClientRect();
+                // Convert from CSS pixels to canvas pixels (fixes “hits don’t cover full image” when scaled)
+                const scaleX = this.projectileCanvas.width / rect.width;
+                const scaleY = this.projectileCanvas.height / rect.height;
+                return {
+                    x: (e.clientX - rect.left) * scaleX,
+                    y: (e.clientY - rect.top) * scaleY
+                };
+            }
+            
+            handleStart(e) {
+                if (!this.gameActive) return;
+                const { x, y } = this.getCanvasCoords(e);
+                
+                this.audioManager.init();
+                
+                if (this.isKnifeWeapon()) {
+                    this.isCutting = true;
+                    this.cutPath = [{ x, y }];
+                } else {
+                    this.throwProjectile(x, y);
+                }
+            }
+            
+            handleMove(e) {
+                if (!this.isCutting || !this.isKnifeWeapon()) return;
+                const { x, y } = this.getCanvasCoords(e);
+                const clampedX = Math.max(0, Math.min(x, this.canvasWidth));
+                const clampedY = Math.max(0, Math.min(y, this.canvasHeight));
+                this.cutPath.push({ x: clampedX, y: clampedY });
+                this.drawCutPreview();
+            }
+            
+            handleEnd(e) {
+                if (this.isCutting && this.cutPath.length > 1) {
+                    this.executeCut();
+                }
+                this.isCutting = false;
+                this.cutPath = [];
+                this.projectileCtx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+            }
+            
+            drawCutPreview() {
+                this.projectileCtx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+                if (this.cutPath.length < 2) return;
+                
+                this.projectileCtx.save();
+                this.projectileCtx.beginPath();
+                this.projectileCtx.moveTo(this.cutPath[0].x, this.cutPath[0].y);
+                
+                for (let i = 1; i < this.cutPath.length; i++) {
+                    this.projectileCtx.lineTo(this.cutPath[i].x, this.cutPath[i].y);
+                }
+                
+                // Different preview styles for each tool
+                if (this.selectedWeapon === 'knife') {
+                    this.projectileCtx.strokeStyle = '#ff0000';
+                    this.projectileCtx.lineWidth = 2;
+                    this.projectileCtx.shadowColor = '#ff0000';
+                    this.projectileCtx.shadowBlur = 10;
+                } else if (this.selectedWeapon === 'scissors') {
+                    this.projectileCtx.strokeStyle = '#ff00ff';
+                    this.projectileCtx.lineWidth = 2;
+                    this.projectileCtx.setLineDash([8, 4]);
+                    this.projectileCtx.shadowColor = '#ff00ff';
+                    this.projectileCtx.shadowBlur = 8;
+                } else if (this.selectedWeapon === 'axe') {
+                    this.projectileCtx.strokeStyle = '#ff6600';
+                    this.projectileCtx.lineWidth = 6;
+                    this.projectileCtx.shadowColor = '#ff6600';
+                    this.projectileCtx.shadowBlur = 20;
+                }
+                
+                this.projectileCtx.lineCap = 'round';
+                this.projectileCtx.stroke();
+                this.projectileCtx.setLineDash([]);
+                this.projectileCtx.restore();
+            }
+            
+            executeCut() {
+                const start = this.cutPath[0];
+                const end = this.cutPath[this.cutPath.length - 1];
+                const pan = ((start.x + end.x) / 2 / this.canvasWidth) * 2 - 1;
+                
+                // Play different sounds for each tool
+                if (this.selectedWeapon === 'knife') {
+                    this.audioManager.playKnifeSlice(pan);
+                } else if (this.selectedWeapon === 'scissors') {
+                    this.audioManager.playScissorsCut(pan);
+                } else if (this.selectedWeapon === 'axe') {
+                    this.audioManager.playAxeChop(pan);
+                }
+                
+                // Draw cut on canvas with different styles
+                this.cutCtx.save();
+                this.cutCtx.beginPath();
+                
+                if (this.selectedWeapon === 'scissors') {
+                    // Scissors - zigzag dotted cut
+                    this.cutCtx.setLineDash([6, 4]);
+                    this.cutCtx.moveTo(this.cutPath[0].x, this.cutPath[0].y);
+                    for (let i = 1; i < this.cutPath.length; i++) {
+                        this.cutCtx.lineTo(this.cutPath[i].x, this.cutPath[i].y);
+                    }
+                    this.cutCtx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+                    this.cutCtx.lineWidth = 2;
+                } else if (this.selectedWeapon === 'axe') {
+                    // Axe - wide rough cut
+                    this.cutCtx.moveTo(this.cutPath[0].x, this.cutPath[0].y);
+                    for (let i = 1; i < this.cutPath.length; i++) {
+                        const jitterX = (Math.random() - 0.5) * 6;
+                        const jitterY = (Math.random() - 0.5) * 6;
+                        this.cutCtx.lineTo(this.cutPath[i].x + jitterX, this.cutPath[i].y + jitterY);
+                    }
+                    this.cutCtx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+                    this.cutCtx.lineWidth = 8;
+                    
+                    // Add splintering effect
+                    this.cutCtx.stroke();
+                    this.cutCtx.strokeStyle = 'rgba(80, 50, 30, 0.7)';
+                    this.cutCtx.lineWidth = 12;
+                } else {
+                    // Knife - clean precise cut
+                    this.cutCtx.moveTo(this.cutPath[0].x, this.cutPath[0].y);
+                    for (let i = 1; i < this.cutPath.length; i++) {
+                        this.cutCtx.lineTo(this.cutPath[i].x, this.cutPath[i].y);
+                    }
+                    this.cutCtx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+                    this.cutCtx.lineWidth = 2;
+                }
+                
+                this.cutCtx.lineCap = 'round';
+                this.cutCtx.stroke();
+                this.cutCtx.setLineDash([]);
+                this.cutCtx.restore();
+                
+                // Add blood with tool-specific behavior
+                this.bloodSystem.addCut(start.x, start.y, end.x, end.y, this.selectedWeapon);
+                
+                // Update score - axe gives more points
+                this.stats.cuts++;
+                document.getElementById('statCuts').textContent = this.stats.cuts;
+                const cutLength = Math.sqrt(Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2));
+                let pointsMultiplier = this.selectedWeapon === 'axe' ? 1.5 : this.selectedWeapon === 'scissors' ? 0.8 : 1;
+                this.combo++;
+                this.updateScore(Math.floor(cutLength / 5 * pointsMultiplier) * this.getMultiplier());
+                this.showHitMarker((start.x + end.x) / 2, (start.y + end.y) / 2, true);
+                this.resetComboTimer();
+                this.updateComboDisplay();
+                
+                // Screen shake intensity varies by tool
+                if (this.settings.screenShake) {
+                    this.canvasContainer.classList.add('shake');
+                    setTimeout(() => this.canvasContainer.classList.remove('shake'), 
+                        this.selectedWeapon === 'axe' ? 400 : 200);
+                }
+                
+                // Haptic feedback intensity
+                if (this.settings.haptic && navigator.vibrate) {
+                    if (this.selectedWeapon === 'axe') {
+                        navigator.vibrate([50, 20, 50]);
+                    } else if (this.selectedWeapon === 'scissors') {
+                        navigator.vibrate([10, 10, 10]);
+                    } else {
+                        navigator.vibrate([20, 10, 30]);
+                    }
+                }
+                
+                this.history.push({ type: 'cut', path: [...this.cutPath], tool: this.selectedWeapon });
+                this.checkAchievements();
+            }
+            
+            throwProjectile(x, y) {
+                // Start from bottom center, slightly randomized
+                const startX = this.canvasWidth / 2 + (Math.random() - 0.5) * 50;
+                const startY = this.canvasHeight + 80;
+                
+                this.audioManager.playThrow();
+                
+                // Create projectile with aim assist setting
+                const projectile = new Projectile(startX, startY, x, y, this.selectedWeapon, this.settings.aimAssist);
+                this.projectiles.push(projectile);
+                
+                this.stats.throws++;
+                document.getElementById('statThrows').textContent = this.stats.throws;
+                
+                if (this.settings.haptic && navigator.vibrate) navigator.vibrate(10);
+            }
+            
+            handleImpact(projectile) {
+                const x = Math.max(10, Math.min(projectile.x, this.canvasWidth - 10));
+                const y = Math.max(10, Math.min(projectile.y, this.canvasHeight - 10));
+                const pan = (x / this.canvasWidth) * 2 - 1;
+                
+                this.audioManager.playImpact(projectile.type, pan);
+                this.particleSystem.createExplosion(x, y, projectile.type);
+                
+                // Brick creates screen crack effect
+                if (projectile.type === 'brick') {
+                    this.addScreenCrack(x, y);
+                }
+                
+                this.combo++;
+                if (this.combo > this.maxCombo) {
+                    this.maxCombo = this.combo;
+                    this.stats.maxCombo = this.maxCombo;
+                    document.getElementById('statMaxCombo').textContent = this.maxCombo;
+                }
+                
+                this.updateScore(10 * this.getMultiplier());
+                this.showHitMarker(x, y);
+                this.resetComboTimer();
+                this.updateComboDisplay();
+                
+                if (this.settings.screenShake) {
+                    this.canvasContainer.classList.add('shake');
+                    const shakeTime = projectile.type === 'brick' ? 500 : 300;
+                    setTimeout(() => this.canvasContainer.classList.remove('shake'), shakeTime);
+                }
+                
+                if (this.settings.haptic && navigator.vibrate) {
+                    navigator.vibrate(projectile.type === 'brick' ? [80, 40, 80] : [30]);
+                }
+                
+                this.history.push({ x, y, type: projectile.type });
+                this.checkAchievements();
+            }
+            
+            addScreenCrack(x, y) {
+                this.crackIntensity++;
+                const ctx = this.damageCtx;
+                
+                // Draw crack lines radiating from impact point
+                const numCracks = 5 + Math.floor(Math.random() * 4);
+                
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.lineWidth = 2;
+                ctx.shadowColor = 'rgba(255, 255, 255, 0.5)';
+                ctx.shadowBlur = 3;
+                
+                for (let i = 0; i < numCracks; i++) {
+                    const angle = (Math.PI * 2 / numCracks) * i + (Math.random() - 0.5) * 0.5;
+                    const length = 30 + Math.random() * 60;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    
+                    let cx = x;
+                    let cy = y;
+                    const segments = 3 + Math.floor(Math.random() * 3);
+                    
+                    for (let j = 0; j < segments; j++) {
+                        const segLen = length / segments;
+                        const jitter = (Math.random() - 0.5) * 20;
+                        cx += Math.cos(angle + jitter * 0.1) * segLen;
+                        cy += Math.sin(angle + jitter * 0.1) * segLen;
+                        ctx.lineTo(cx + jitter, cy + jitter);
+                        
+                        // Add small branch cracks
+                        if (Math.random() > 0.5) {
+                            const branchAngle = angle + (Math.random() - 0.5) * 1.5;
+                            const branchLen = 10 + Math.random() * 20;
+                            ctx.moveTo(cx, cy);
+                            ctx.lineTo(
+                                cx + Math.cos(branchAngle) * branchLen,
+                                cy + Math.sin(branchAngle) * branchLen
+                            );
+                            ctx.moveTo(cx, cy);
+                        }
+                    }
+                    
+                    ctx.stroke();
+                }
+                
+                // Add impact circle
+                ctx.beginPath();
+                ctx.arc(x, y, 5 + Math.random() * 5, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.fill();
+                
+                ctx.restore();
+                
+                // Flash effect
+                this.photoFrame.classList.add('crack-flash');
+                setTimeout(() => this.photoFrame.classList.remove('crack-flash'), 250);
+            }
+            
+            getMultiplier() {
+                if (this.combo >= 10) return 4;
+                if (this.combo >= 7) return 3;
+                if (this.combo >= 4) return 2;
+                if (this.combo >= 2) return 1.5;
+                return 1;
+            }
+            
+            updateScore(points) {
+                this.score += Math.floor(points);
+                const scoreEl = document.getElementById('scoreValue');
+                scoreEl.textContent = this.score.toLocaleString();
+                scoreEl.classList.add('pop');
+                setTimeout(() => scoreEl.classList.remove('pop'), 100);
+                this.saveStats();
+            }
+            
+            resetComboTimer() {
+                clearTimeout(this.comboTimer);
+                this.comboTimer = setTimeout(() => {
+                    this.combo = 0;
+                    this.updateComboDisplay();
+                }, 2000);
+            }
+            
+            updateComboDisplay() {
+                const panel = document.getElementById('comboPanel');
+                const comboEl = document.getElementById('comboValue');
+                const multiplierEl = document.getElementById('multiplier');
+                
+                if (this.combo > 1) {
+                    panel.style.opacity = '1';
+                    comboEl.textContent = this.combo;
+                    multiplierEl.textContent = `x${this.getMultiplier()}`;
+                    this.audioManager.playCombo(this.combo);
+                } else {
+                    panel.style.opacity = '0';
+                }
+            }
+            
+            showHitMarker(x, y, isBlood = false) {
+                const marker = document.createElement('div');
+                marker.className = 'hit-marker' + (isBlood ? ' blood' : '');
+                marker.textContent = `+${Math.floor(10 * this.getMultiplier())}`;
+                
+                const rect = this.projectileCanvas.getBoundingClientRect();
+                marker.style.left = (rect.left + x) + 'px';
+                marker.style.top = (rect.top + y) + 'px';
+                
+                document.body.appendChild(marker);
+                setTimeout(() => marker.remove(), 600);
+            }
+            
+            checkAchievements() {
+                if (!this.achievements.firstBlood && this.history.length === 1) {
+                    this.showAchievement('🩸', 'First Blood', 'Land your first hit!');
+                    this.achievements.firstBlood = true;
+                }
+                if (!this.achievements.combo5 && this.combo >= 5) {
+                    this.showAchievement('🔥', 'On Fire', '5 hit combo!');
+                    this.achievements.combo5 = true;
+                }
+                if (!this.achievements.combo10 && this.combo >= 10) {
+                    this.showAchievement('💥', 'Unstoppable', '10 hit combo!');
+                    this.achievements.combo10 = true;
+                }
+                if (!this.achievements.firstCut && this.stats.cuts === 1) {
+                    this.showAchievement('🔪', 'First Cut', 'Made your first cut!');
+                    this.achievements.firstCut = true;
+                }
+                if (!this.achievements.axeMaster && this.history.filter(h => h.tool === 'axe').length >= 5) {
+                    this.showAchievement('🪓', 'Axe Master', '5 axe chops!');
+                    this.achievements.axeMaster = true;
+                }
+            }
+            
+            showAchievement(icon, title, desc) {
+                const popup = document.getElementById('achievementPopup');
+                document.getElementById('achievementIcon').textContent = icon;
+                document.getElementById('achievementTitle').textContent = title;
+                document.getElementById('achievementDesc').textContent = desc;
+                popup.classList.add('show');
+                this.audioManager.playAchievement();
+                setTimeout(() => popup.classList.remove('show'), 3000);
+            }
+            
+            setFrame(frameType) {
+                this.currentFrame = frameType;
+                this.photoFrame.className = 'photo-frame frame-' + frameType;
+            }
+            
+            toggleMusic() {
+                const btn = document.getElementById('musicBtn');
+                const eq = document.getElementById('equalizer');
+                
+                this.audioManager.init();
+                
+                if (this.audioManager.isMusicPlaying) {
+                    this.audioManager.stopMusic();
+                    btn.classList.remove('playing');
+                    eq.classList.add('paused');
+                    document.getElementById('nowPlayingTitle').textContent = 'Paused';
+                    btn.textContent = '🔇';
+                } else {
+                    const activeTrack = document.querySelector('.music-track.active');
+                    let track = activeTrack ? activeTrack.dataset.track : 'none';
+                    
+                    // If no track selected or none, start with circus
+                    if (track === 'none') {
+                        track = 'circus';
+                        document.querySelectorAll('.music-track').forEach(t => t.classList.remove('active'));
+                        document.querySelector('[data-track="circus"]').classList.add('active');
+                    }
+                    
+                    this.playMusic(track);
+                    btn.textContent = '🎵';
+                }
+            }
+            
+            playMusic(track) {
+                this.audioManager.init();
+                this.audioManager.playMusic(track);
+                
+                const btn = document.getElementById('musicBtn');
+                const eq = document.getElementById('equalizer');
+                const title = document.getElementById('nowPlayingTitle');
+                
+                if (track !== 'none') {
+                    btn.classList.add('playing');
+                    eq.classList.remove('paused');
+                    const trackNames = {
+                        circus: 'Circus Mayhem',
+                        epic: 'Epic Battle',
+                        lofi: 'Lo-fi Chill',
+                        retro: 'Retro Arcade',
+                        dark: 'Dark Ambient',
+                        comedy: 'Comedy Cartoon'
+                    };
+                    title.textContent = trackNames[track] || 'None';
+                } else {
+                    btn.classList.remove('playing');
+                    eq.classList.add('paused');
+                    title.textContent = 'None';
+                }
+            }
+            
+            undo() {
+                this.particleSystem.undoLast();
+                this.history.pop();
+            }
+            
+            wipeBlood() {
+                this.bloodSystem.clear();
+            }
+            
+            restore() {
+                if (this.originalImageData) {
+                    this.imageCtx.putImageData(this.originalImageData, 0, 0);
+                    this.cutCtx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+                    this.damageCtx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+                    this.crackIntensity = 0;
+                    this.wipeBlood();
+                    this.particleSystem.clearAll();
+                    this.history = [];
+                }
+            }
+            
+            clearAll() {
+                if (confirm('Clear all effects?')) {
+                    this.restore();
+                    this.score = 0;
+                    this.combo = 0;
+                    document.getElementById('scoreValue').textContent = '0';
+                    this.updateComboDisplay();
+                }
+            }
+            
+            takeScreenshot() {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = this.canvasWidth;
+                tempCanvas.height = this.canvasHeight;
+                const ctx = tempCanvas.getContext('2d');
+                
+                ctx.drawImage(this.imageCanvas, 0, 0);
+                ctx.drawImage(this.cutCanvas, 0, 0);
+                this.bloodSystem.draw(ctx);
+                this.particleSystem.drawSplatters(ctx);
+                
+                const link = document.createElement('a');
+                link.download = 'splatter-studio.png';
+                link.href = tempCanvas.toDataURL();
+                link.click();
+            }
+            
+            newImage() {
+                this.uploadScreen.classList.remove('hidden');
+                this.gameContainer.classList.add('hidden');
+                this.gameActive = false;
+                this.particleSystem.clearAll();
+                this.bloodSystem.clear();
+                this.projectiles = [];
+                this.history = [];
+                this.score = 0;
+                this.combo = 0;
+                this.image = null;
+                this.originalImageData = null;
+                document.getElementById('scoreValue').textContent = '0';
+                this.updateComboDisplay();
+                this.achievements = {};
+            }
+            
+            openSettings() {
+                document.getElementById('settingsPanel').classList.add('active');
+                document.getElementById('overlay').classList.add('active');
+            }
+            
+            closeSettings() {
+                document.getElementById('settingsPanel').classList.remove('active');
+                document.getElementById('overlay').classList.remove('active');
+            }
+            
+            setupBackgroundParticles() {
+                const canvas = document.getElementById('bgParticles');
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                
+                const particles = [];
+                for (let i = 0; i < 50; i++) {
+                    particles.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height,
+                        size: Math.random() * 2 + 1,
+                        speedX: (Math.random() - 0.5) * 0.5,
+                        speedY: (Math.random() - 0.5) * 0.5,
+                        opacity: Math.random() * 0.5
+                    });
+                }
+                
+                const animateBg = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    particles.forEach(p => {
+                        p.x += p.speedX;
+                        p.y += p.speedY;
+                        if (p.x < 0) p.x = canvas.width;
+                        if (p.x > canvas.width) p.x = 0;
+                        if (p.y < 0) p.y = canvas.height;
+                        if (p.y > canvas.height) p.y = 0;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(255, 255, 255, ${p.opacity})`;
+                        ctx.fill();
+                    });
+                    requestAnimationFrame(animateBg);
+                };
+                animateBg();
+                
+                window.addEventListener('resize', () => {
+                    canvas.width = window.innerWidth;
+                    canvas.height = window.innerHeight;
+                });
+            }
+            
+            loadImage(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        this.image = img;
+                        this.setupGame();
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+            
+            setupGame() {
+                this.uploadScreen.classList.add('hidden');
+                this.gameContainer.classList.remove('hidden');
+                
+                const maxWidth = window.innerWidth * 0.65;
+                const maxHeight = window.innerHeight * 0.7;
+                let width = this.image.width;
+                let height = this.image.height;
+                
+                const ratio = width / height;
+                if (width > maxWidth) { width = maxWidth; height = width / ratio; }
+                if (height > maxHeight) { height = maxHeight; width = height * ratio; }
+                
+                width = Math.floor(width);
+                height = Math.floor(height);
+                
+                this.canvasWidth = width;
+                this.canvasHeight = height;
+                
+                const canvases = [this.imageCanvas, this.cutCanvas, this.bloodCanvas, this.effectsCanvas, this.projectileCanvas, this.damageCanvas];
+                canvases.forEach(canvas => {
+                    canvas.width = width;
+                    canvas.height = height;
+                    canvas.style.width = width + 'px';
+                    canvas.style.height = height + 'px';
+                });
+
+                // Reset transforms (and apply current scale)
+                this.canvasContainer.style.transform = `translate(-50%, -50%) scale(${this.frameScale})`;
+                this.damageCtx.clearRect(0, 0, width, height);
+                this.crackIntensity = 0;
+                
+                this.frameInner.style.width = width + 'px';
+                this.frameInner.style.height = height + 'px';
+                
+                this.imageCtx.drawImage(this.image, 0, 0, width, height);
+                this.originalImageData = this.imageCtx.getImageData(0, 0, width, height);
+                
+                this.gameActive = true;
+                this.audioManager.init();
+            }
+            
+            animate() {
+                if (this.gameActive && this.canvasWidth > 0) {
+                    this.effectsCtx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+                    this.bloodCtx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+                    
+                    if (!this.isCutting) {
+                        this.projectileCtx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+                    }
+                    
+                    this.projectiles = this.projectiles.filter(projectile => {
+                        if (!projectile.active) return false;
+                        
+                        projectile.update(this.canvasWidth, this.canvasHeight);
+                        
+                        // Hit detection - projectile reached target area
+                        if (projectile.reachedTarget) {
+                            projectile.active = false;
+                            this.handleImpact(projectile);
+                            return false;
+                        }
+                        
+                        // Remove if out of bounds
+                        if (projectile.y > this.canvasHeight + 150 || 
+                            projectile.x < -150 || projectile.x > this.canvasWidth + 150) {
+                            return false;
+                        }
+                        
+                        if (!this.isCutting) {
+                            projectile.draw(this.projectileCtx, this.settings.showTrails);
+                        }
+                        
+                        return true;
+                    });
+                    
+                    this.particleSystem.update();
+                    this.bloodSystem.update();
+                    
+                    this.particleSystem.drawSplatters(this.effectsCtx);
+                    this.particleSystem.drawParticles(this.effectsCtx);
+                    this.bloodSystem.draw(this.bloodCtx);
+                }
+                
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        // Initialize
+        const game = new Game();
+    </script>
+</body>
+</html>
